@@ -296,7 +296,7 @@ export default function Fees() {
                           </span>
                         </td>
                         <td className="px-4 py-2.5">
-                          <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="transition-opacity">
                             <button className="p-1 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
                               onClick={() => navigate(`/students/${student.id}`)} title="View profile">
                               <Eye size={14} />
@@ -369,7 +369,7 @@ export default function Fees() {
                           </span>
                         </td>
                         <td className="px-4 py-2.5">
-                          <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="transition-opacity">
                             <button className="p-1 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
                               onClick={() => navigate(`/students/${fc.student_id}`)} title="View profile">
                               <Eye size={14} />
