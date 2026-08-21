@@ -211,17 +211,6 @@ export default function Login() {
               )}
             </motion.button>
           </form>
-
-          {/* Demo credentials */}
-          <div
-            className="mt-6 p-4 text-xs"
-            style={{ background: 'var(--paper-2)', border: '1px solid var(--border-color)', borderRadius: '2px' }}
-          >
-            <p className="font-semibold mb-2 uppercase" style={{ color: 'var(--text-muted)', letterSpacing: '0.16em', fontSize: '10px' }}>Credentials</p>
-            <div className="font-mono" style={{ color: 'var(--text-secondary)' }}>
-              lnvcas14@gmail.com&nbsp;·&nbsp;lnv@1992
-            </div>
-          </div>
         </motion.div>
 
 
