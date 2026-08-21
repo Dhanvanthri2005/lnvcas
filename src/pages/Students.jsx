@@ -303,7 +303,7 @@ export default function Students() {
                       <Badge status={getFeeStatus(student.id)} />
                     </td>
                     <td className="px-4 py-2.5">
-                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center gap-1 transition-opacity">
                         <button
                           onClick={() => navigate(`/students/${student.id}`)}
                           className="p-1 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
