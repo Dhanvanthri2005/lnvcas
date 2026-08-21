@@ -12,4 +12,17 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  vite: {
+    build: {
+      rollupOptions: {
+        output: {
+          // Ensure chunk names start with a letter (no leading dash/underscore)
+          // to prevent CDN/browser module fetch failures
+          chunkFileNames: "assets/chunk-[hash].js",
+          entryFileNames: "assets/entry-[hash].js",
+          assetFileNames: "assets/asset-[hash][extname]",
+        },
+      },
+    },
+  },
 });
