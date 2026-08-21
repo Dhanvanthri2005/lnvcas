@@ -55,6 +55,11 @@ export default function Students() {
 
   /** Call this instead of opening the form / delete confirm directly */
   const requestAction = (type, payload = null) => {
+    if (type === 'add') {
+      setEditStudent(null)
+      setShowForm(true)
+      return
+    }
     setPendingAction({ type, payload })
     setShowKeyModal(true)
   }
