@@ -8,6 +8,7 @@
 import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react'
 import { fetchStudents, addStudent, updateStudent, deleteStudent, fetchActivityLogs, addActivityLog } from '@/services/studentService'
 import { fetchAllFeeCategories, addFeeCategory, updateFeeCategory, deleteFeeCategory, deleteStudentFees, computeStatus } from '@/services/feeService'
+import { BCOM_CA_STUDENTS, BCOM_CA_FEES, BCOM_CA_LOGS } from '@/data/bcomCaFeesData'
 
 export const DEPARTMENTS = ['B.Com', 'B.Com CA', 'B.Sc Computer Science', 'B.Sc Information Technology', 'BCA']
 
@@ -125,6 +126,24 @@ function appReducer(state, action) {
         logs: action.log ? [action.log, ...state.logs] : state.logs,
       }
 
+    case 'IMPORT_FEES_BULK':
+      return {
+        ...state,
+        feeCategories: [...action.feeCategories, ...state.feeCategories.filter(f => !action.feeCategories.some(n => n.id === f.id))],
+        logs: action.log ? [action.log, ...state.logs] : state.logs,
+      }
+
+    case 'LOAD_BCOM_DATA':
+      return {
+        ...state,
+        students: BCOM_CA_STUDENTS,
+        feeCategories: BCOM_CA_FEES,
+        logs: [
+          createLog('STUDENT_ADDED', 'Loaded 29 student records and 70 fee categories from II B.Com CA Excel sheet', action.by || 'system'),
+          ...state.logs,
+        ],
+      }
+
     case 'ADD_LOG':
       return { ...state, logs: [action.log, ...state.logs] }
 
@@ -132,6 +151,11 @@ function appReducer(state, action) {
       return state
   }
 }
+
+/* ─── Starter Offline Data (II B.COM CA) ─────────────── */
+const STARTER_STUDENTS = BCOM_CA_STUDENTS
+const STARTER_FEES = BCOM_CA_FEES
+const STARTER_LOGS = BCOM_CA_LOGS
 
 /* ─── Context ────────────────────────────────────────── */
 const AppContext = createContext(null)
@@ -151,12 +175,43 @@ export function AppProvider({ children }) {
         ])
         dispatch({ type: 'INIT', students, feeCategories, logs })
       } catch (err) {
-        console.error('Failed to load app data:', err)
-        dispatch({ type: 'INIT', students: [], feeCategories: [], logs: [] })
+        console.warn('Supabase fetch failed, loading local/starter data:', err)
+        try {
+          const localStudents = localStorage.getItem('lnv_students')
+          const localFees = localStorage.getItem('lnv_fee_categories')
+          const localLogs = localStorage.getItem('lnv_logs')
+
+          const parsedStudents = localStudents ? JSON.parse(localStudents) : null
+          const parsedFees = localFees ? JSON.parse(localFees) : null
+          const parsedLogs = localLogs ? JSON.parse(localLogs) : null
+
+          // If local storage is empty or contains old dummy students, upgrade to II B.Com CA dataset
+          const hasFullData = parsedStudents && parsedStudents.length >= 10
+          const students = hasFullData ? parsedStudents : BCOM_CA_STUDENTS
+          const feeCategories = hasFullData && parsedFees ? parsedFees : BCOM_CA_FEES
+          const logs = parsedLogs || BCOM_CA_LOGS
+
+          dispatch({ type: 'INIT', students, feeCategories, logs })
+        } catch {
+          dispatch({ type: 'INIT', students: BCOM_CA_STUDENTS, feeCategories: BCOM_CA_FEES, logs: BCOM_CA_LOGS })
+        }
       }
     }
     loadData()
   }, [])
+
+  /* ── Save to localStorage on state changes ── */
+  useEffect(() => {
+    if (!state.loading) {
+      try {
+        localStorage.setItem('lnv_students', JSON.stringify(state.students))
+        localStorage.setItem('lnv_fee_categories', JSON.stringify(state.feeCategories))
+        localStorage.setItem('lnv_logs', JSON.stringify(state.logs))
+      } catch (e) {
+        console.warn('Failed saving state to localStorage', e)
+      }
+    }
+  }, [state.students, state.feeCategories, state.logs, state.loading])
 
   /* ── Dispatch wrapper with service calls ── */
   const appDispatch = useCallback(async (action) => {
@@ -164,28 +219,44 @@ export function AppProvider({ children }) {
 
       /* ── Students ── */
       case 'ADD_STUDENT': {
-        const log = createLog('STUDENT_ADDED', `New student ${action.student.name} added to ${action.student.department}`, action.by)
+        const studentWithId = {
+          ...action.student,
+          id: action.student.id || `std_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
+          created_at: action.student.created_at || new Date().toISOString(),
+        }
+        const log = createLog('STUDENT_ADDED', `New student ${studentWithId.name} added to ${studentWithId.department}`, action.by)
         action.log = log
+        action.student = studentWithId
         dispatch(action)
         try {
-          const saved = await addStudent(action.student)
-          if (saved && saved.id !== action.student.id) {
+          const saved = await addStudent(studentWithId)
+          if (saved && saved.id !== studentWithId.id) {
             // Replace optimistic record with the real DB record (correct UUID)
-            dispatch({ type: 'REPLACE_STUDENT', tempStudent: action.student, realStudent: saved })
+            dispatch({ type: 'REPLACE_STUDENT', tempStudent: studentWithId, realStudent: saved })
           }
           await addActivityLog(log)
-        } catch (err) { console.error('ADD_STUDENT error:', err) }
+        } catch (err) {
+          console.warn('ADD_STUDENT offline mode used:', err?.message)
+        }
         break
       }
 
       case 'ADD_STUDENTS_BULK': {
-        const log = createLog('STUDENT_ADDED', `Bulk imported ${action.students.length} students`, action.by)
+        const studentsWithIds = action.students.map((s, idx) => ({
+          ...s,
+          id: s.id || `std_${Date.now()}_${idx}_${Math.random().toString(36).substr(2, 4)}`,
+          created_at: s.created_at || new Date().toISOString(),
+        }))
+        const log = createLog('STUDENT_ADDED', `Bulk imported ${studentsWithIds.length} students`, action.by)
         action.log = log
+        action.students = studentsWithIds
         dispatch(action)
         try {
-          for (const s of action.students) await addStudent(s)
+          for (const s of studentsWithIds) await addStudent(s)
           await addActivityLog(log)
-        } catch (err) { console.error(err) }
+        } catch (err) {
+          console.warn('ADD_STUDENTS_BULK offline mode used:', err?.message)
+        }
         break
       }
 
@@ -193,7 +264,12 @@ export function AppProvider({ children }) {
         const log = createLog('STUDENT_UPDATED', `Student details updated for ${action.student.name}`, action.by)
         action.log = log
         dispatch(action)
-        try { await updateStudent(action.student.id, action.student); await addActivityLog(log) } catch (err) { console.error(err) }
+        try {
+          await updateStudent(action.student.id, action.student)
+          await addActivityLog(log)
+        } catch (err) {
+          console.warn('UPDATE_STUDENT offline mode used:', err?.message)
+        }
         break
       }
 
@@ -206,21 +282,29 @@ export function AppProvider({ children }) {
           await deleteStudent(action.id)
           await deleteStudentFees(action.id)
           await addActivityLog(log)
-        } catch (err) { console.error(err) }
+        } catch (err) {
+          console.warn('DELETE_STUDENT offline mode used:', err?.message)
+        }
         break
       }
 
       /* ── Fee Categories ── */
       case 'ADD_FEE_CATEGORY': {
-        const student = state.students.find(s => s.id === action.feeCategory.student_id)
-        const log = createLog('FEE_ADDED', `Fee category "${action.feeCategory.category_label}" added for ${student?.name || ''}`, action.by)
+        const feeWithId = {
+          ...action.feeCategory,
+          id: action.feeCategory.id || `fee_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
+          payment_status: computeStatus(action.feeCategory),
+          pending_amount: Math.max(0, (action.feeCategory.total_amount || 0) - (action.feeCategory.paid_amount || 0)),
+          created_at: action.feeCategory.created_at || new Date().toISOString(),
+        }
+        const student = state.students.find(s => s.id === feeWithId.student_id)
+        const log = createLog('FEE_ADDED', `Fee category "${feeWithId.category_label}" added for ${student?.name || ''}`, action.by)
+        dispatch({ type: 'ADD_FEE_CATEGORY', feeCategory: feeWithId, log })
         try {
-          const saved = await addFeeCategory(action.feeCategory)
-          // Dispatch the real DB record (with Supabase-generated UUID)
-          dispatch({ type: 'ADD_FEE_CATEGORY', feeCategory: saved, log })
+          await addFeeCategory(feeWithId)
           await addActivityLog(log)
         } catch (err) {
-          console.error('ADD_FEE_CATEGORY error:', err)
+          console.warn('ADD_FEE_CATEGORY offline mode used:', err?.message)
         }
         break
       }

@@ -18,6 +18,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import { ConfirmModal } from '@/components/ui/Modal'
 import StudentForm from '@/components/StudentForm'
 import AccessKeyModal from '@/components/AccessKeyModal'
+import ExcelUploadModal from '@/components/ExcelUploadModal'
 import { exportStudentsToExcel, importStudentsFromExcel } from '@/utils/excelUtils'
 
 const PAGE_SIZE = 10
@@ -47,6 +48,7 @@ export default function Students() {
   const [editStudent, setEditStudent] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [showFilters, setShowFilters] = useState(false)
+  const [showUploadModal, setShowUploadModal] = useState(false)
 
   // ── Access-key gate ──────────────────────────────────────────────────────────
   // pendingAction: { type: 'add'|'edit'|'delete', payload?: any }
@@ -136,13 +138,21 @@ export default function Students() {
     try {
       const imported = await importStudentsFromExcel(file)
       if (imported && imported.length > 0) {
+        if (imported.feeCategories && imported.feeCategories.length > 0) {
+          dispatch({ type: 'IMPORT_FEES_BULK', feeCategories: imported.feeCategories, by: user?.email })
+        }
         dispatch({ type: 'ADD_STUDENTS_BULK', students: imported, by: user?.email })
-        toast.success(`${imported.length} students imported successfully`)
+        toast.success(`${imported.length} students ${imported.feeCategories ? `and ${imported.feeCategories.length} fee records ` : ''}imported successfully`)
       }
     } catch (err) {
       toast.error('Import failed: ' + err.message)
     }
     e.target.value = ''
+  }
+
+  const handleLoadBCom = () => {
+    dispatch({ type: 'LOAD_BCOM_DATA', by: user?.email })
+    toast.success('Loaded 29 II B.Com CA records & fee details')
   }
 
   const COL_HEADERS = [
@@ -166,12 +176,12 @@ export default function Students() {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <label className="cursor-pointer">
-            <input type="file" accept=".xlsx,.xls" onChange={handleImport} className="hidden" id="import-excel" />
-            <Button variant="secondary" size="sm" icon={<Upload size={14} />} onClick={() => document.getElementById('import-excel').click()}>
-              Import
-            </Button>
-          </label>
+          <Button variant="secondary" size="sm" onClick={handleLoadBCom}>
+            Sync II B.Com CA Sheet
+          </Button>
+          <Button variant="secondary" size="sm" icon={<Upload size={14} />} onClick={() => setShowUploadModal(true)}>
+            Import Excel
+          </Button>
           <Button variant="secondary" size="sm" icon={<Download size={14} />} onClick={handleExport}>
             Export
           </Button>
@@ -368,6 +378,12 @@ export default function Students() {
         operation={pendingAction?.type ?? 'add'}
         onVerified={onKeyVerified}
         onClose={() => { setShowKeyModal(false); setPendingAction(null) }}
+      />
+
+      {/* Excel Upload & Preview Modal */}
+      <ExcelUploadModal
+        open={showUploadModal}
+        onClose={() => setShowUploadModal(false)}
       />
     </div>
   )

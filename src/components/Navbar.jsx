@@ -5,9 +5,10 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Sun, Moon, Menu, Search, LogOut, ChevronRight, User, Bell } from 'lucide-react'
+import { Sun, Moon, Menu, Search, LogOut, ChevronRight, User, Bell, FileSpreadsheet } from 'lucide-react'
 import { useTheme } from '@/contexts/ThemeContext'
 import { useAuth } from '@/contexts/AuthContext'
+import ExcelUploadModal from '@/components/ExcelUploadModal'
 
 const ROUTE_MAP = {
   '/dashboard': ['Dashboard'],
@@ -102,6 +103,7 @@ export default function Navbar({ onMobileMenuClick, isMobile }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [searchVal, setSearchVal] = useState('')
+  const [showUploadModal, setShowUploadModal] = useState(false)
 
   const handleSearch = (e) => {
     if (e.key === 'Enter' && searchVal.trim()) {
@@ -148,7 +150,17 @@ export default function Navbar({ onMobileMenuClick, isMobile }) {
       </div>
 
       {/* Right: theme + user */}
-      <div className="flex items-center gap-1.5 sm:gap-2 justify-self-end shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 justify-self-end shrink-0">
+        <motion.button
+          onClick={() => setShowUploadModal(true)}
+          whileTap={{ scale: 0.95 }}
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors shadow-sm cursor-pointer"
+          title="Upload Excel Spreadsheet"
+        >
+          <FileSpreadsheet size={14} />
+          <span className="hidden sm:inline">Upload Excel</span>
+        </motion.button>
+
         <motion.button
           onClick={toggleTheme}
           whileTap={{ scale: 0.95 }}
@@ -171,6 +183,8 @@ export default function Navbar({ onMobileMenuClick, isMobile }) {
         </motion.button>
         <UserMenu user={user} logout={logout} />
       </div>
+
+      <ExcelUploadModal open={showUploadModal} onClose={() => setShowUploadModal(false)} />
     </header>
   )
 }

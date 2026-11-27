@@ -5,7 +5,7 @@
  */
 import React, { useState, useMemo } from 'react'
 import { motion } from 'framer-motion'
-import { IndianRupee, Download, Filter, AlertTriangle, CheckCircle2, Eye, Search as SearchIcon, TrendingUp } from 'lucide-react'
+import { IndianRupee, Download, Upload, Filter, AlertTriangle, CheckCircle2, Eye, Search as SearchIcon, TrendingUp } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { useApp, DEPARTMENTS } from '@/contexts/AppContext'
@@ -17,7 +17,8 @@ import Button from '@/components/ui/Button'
 import SearchBar from '@/components/ui/SearchBar'
 import Pagination from '@/components/ui/Pagination'
 import EmptyState from '@/components/ui/EmptyState'
-import { exportFeesToExcel } from '@/utils/excelUtils'
+import ExcelUploadModal from '@/components/ExcelUploadModal'
+import { exportFeesToExcel, importStudentsFromExcel } from '@/utils/excelUtils'
 
 const fmt = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0)
 const PAGE_SIZE = 12
@@ -51,6 +52,7 @@ export default function Fees() {
   const [showFilters, setShowFilters] = useState(false)
   const [page, setPage] = useState(1)
   const [viewMode, setViewMode] = useState('students') // 'students' | 'categories'
+  const [showUploadModal, setShowUploadModal] = useState(false)
 
   /* ── Build enriched student list ── */
   const enrichedStudents = useMemo(() => {
@@ -132,6 +134,29 @@ export default function Fees() {
     toast.success('Fee report exported')
   }
 
+  const handleImport = async (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    try {
+      const imported = await importStudentsFromExcel(file)
+      if (imported && imported.length > 0) {
+        if (imported.feeCategories && imported.feeCategories.length > 0) {
+          dispatch({ type: 'IMPORT_FEES_BULK', feeCategories: imported.feeCategories, by: user?.email })
+        }
+        dispatch({ type: 'ADD_STUDENTS_BULK', students: imported, by: user?.email })
+        toast.success(`Imported ${imported.length} students & ${imported.feeCategories?.length || 0} fee records`)
+      }
+    } catch (err) {
+      toast.error('Import failed: ' + err.message)
+    }
+    e.target.value = ''
+  }
+
+  const handleLoadBCom = () => {
+    dispatch({ type: 'LOAD_BCOM_DATA', by: user?.email })
+    toast.success('Synchronized 29 II B.Com CA student & fee schedules')
+  }
+
   return (
     <div className="space-y-5">
       {/* Header */}
@@ -142,9 +167,17 @@ export default function Fees() {
             {globalTotals.students} students · {feeCategories.length} fee categories tracked
           </p>
         </div>
-        <Button variant="secondary" size="sm" icon={<Download size={14} />} onClick={handleExport}>
-          Export Report
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button variant="secondary" size="sm" onClick={handleLoadBCom}>
+            Sync II B.Com CA Sheet
+          </Button>
+          <Button variant="secondary" size="sm" icon={<Upload size={14} />} onClick={() => setShowUploadModal(true)}>
+            Import Excel
+          </Button>
+          <Button variant="secondary" size="sm" icon={<Download size={14} />} onClick={handleExport}>
+            Export Report
+          </Button>
+        </div>
       </div>
 
       {/* Global Summary */}
@@ -393,6 +426,12 @@ export default function Fees() {
           )}
         </div>
       )}
+
+      {/* Excel Upload & Preview Modal */}
+      <ExcelUploadModal
+        open={showUploadModal}
+        onClose={() => setShowUploadModal(false)}
+      />
     </div>
   )
 }

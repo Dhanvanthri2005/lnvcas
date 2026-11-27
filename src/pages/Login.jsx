@@ -12,21 +12,28 @@ import { useTheme } from '@/contexts/ThemeContext'
 import { Sun, Moon } from 'lucide-react'
 
 export default function Login() {
-  const { login } = useAuth()
+  const { login, quickLogin, clearAuth } = useAuth()
   const { theme, toggleTheme } = useTheme()
   const navigate = useNavigate()
   const location = useLocation()
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [authError, setAuthError] = useState('')
+  const [resetMsg, setResetMsg] = useState('')
 
-  const { register, handleSubmit, formState: { errors } } = useForm()
+  const { register, handleSubmit, setValue, formState: { errors } } = useForm({
+    defaultValues: {
+      email: 'lnvcas14@gmail.com',
+      password: 'lnv@1992',
+    }
+  })
 
   const from = location.state?.from?.pathname || '/dashboard'
 
   const onSubmit = async (data) => {
     setLoading(true)
     setAuthError('')
+    setResetMsg('')
     try {
       await login(data.email, data.password)
       navigate(from, { replace: true })
@@ -37,9 +44,29 @@ export default function Login() {
     }
   }
 
+  const handleQuickLogin = () => {
+    setLoading(true)
+    try {
+      quickLogin()
+      navigate(from, { replace: true })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleClearCache = () => {
+    clearAuth()
+    localStorage.clear()
+    setValue('email', 'lnvcas14@gmail.com')
+    setValue('password', 'lnv@1992')
+    setAuthError('')
+    setResetMsg('Local storage and session cleared successfully.')
+    setTimeout(() => setResetMsg(''), 3000)
+  }
+
   const fillDemo = (email, pass) => {
-    document.getElementById('login-email').value = email
-    document.getElementById('login-password').value = pass
+    setValue('email', email)
+    setValue('password', pass)
   }
 
   return (
@@ -189,12 +216,23 @@ export default function Login() {
               </motion.div>
             )}
 
+            {/* Reset / Success Message */}
+            {resetMsg && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex items-center gap-2 p-3 text-sm text-green-700 bg-green-50 border border-green-200 rounded"
+              >
+                {resetMsg}
+              </motion.div>
+            )}
+
             {/* Submit */}
             <motion.button
               type="submit"
               disabled={loading}
               whileTap={{ scale: 0.99 }}
-              className="w-full py-3 font-semibold flex items-center justify-center gap-2 transition-all uppercase"
+              className="w-full py-3 font-semibold flex items-center justify-center gap-2 transition-all uppercase cursor-pointer"
               style={{
                 background: 'var(--ink)',
                 color: 'var(--paper)',
@@ -210,7 +248,60 @@ export default function Login() {
                 <>Sign In <ArrowRight size={14} /></>
               )}
             </motion.button>
+
+            {/* Quick One-Click Access */}
+            <motion.button
+              type="button"
+              onClick={handleQuickLogin}
+              disabled={loading}
+              whileTap={{ scale: 0.99 }}
+              className="w-full py-2.5 font-medium flex items-center justify-center gap-2 transition-all cursor-pointer"
+              style={{
+                background: 'transparent',
+                color: 'var(--oxblood)',
+                border: '1px solid var(--oxblood)',
+                letterSpacing: '0.12em',
+                fontSize: '0.75rem',
+                borderRadius: '2px',
+                textTransform: 'uppercase',
+              }}
+            >
+              Instant Admin Access (Bypass Login)
+            </motion.button>
           </form>
+
+          {/* Demo credentials & Reset */}
+          <div
+            className="mt-6 p-4 text-xs"
+            style={{ background: 'var(--paper-2, #f8f9fa)', border: '1px solid var(--border-color)', borderRadius: '2px' }}
+          >
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-semibold uppercase" style={{ color: 'var(--text-muted)', letterSpacing: '0.14em', fontSize: '10px' }}>
+                Admin Credentials
+              </span>
+              <button
+                type="button"
+                onClick={() => fillDemo('lnvcas14@gmail.com', 'lnv@1992')}
+                className="underline hover:text-black cursor-pointer font-medium"
+                style={{ color: 'var(--oxblood)', fontSize: '11px' }}
+              >
+                Auto Fill
+              </button>
+            </div>
+            <div className="font-mono text-xs flex justify-between items-center" style={{ color: 'var(--text-secondary)' }}>
+              <span>lnvcas14@gmail.com · lnv@1992</span>
+            </div>
+            <div className="mt-3 pt-2 border-t flex justify-end" style={{ borderColor: 'var(--border-color)' }}>
+              <button
+                type="button"
+                onClick={handleClearCache}
+                className="text-[11px] hover:underline cursor-pointer"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                Clear Cache / Reset Login
+              </button>
+            </div>
+          </div>
         </motion.div>
 
 
